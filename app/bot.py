@@ -1,10 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import os
 import re
-import time
-from collections import defaultdict, deque
 
 from telegram import Update
 from telegram.constants import ChatAction
@@ -18,11 +17,7 @@ logging.basicConfig(
     level=logging.INFO,
 )
 logger = logging.getLogger(__name__)
-URL_RE = re.compile(r"https?://[^\\s<>]+", re.IGNORECASE)
-MAX_URLS_PER_MESSAGE = 5
-RATE_LIMIT_COUNT = 8
-RATE_LIMIT_WINDOW = 60
-_user_requests: dict[int, deque[float]] = defaultdict(deque)
+URL_RE = re.compile(r"https?://[^\s<>]+", re.IGNORECASE)
 
 
 def extract_urls(text: str) -> list[str]:
@@ -31,18 +26,7 @@ def extract_urls(text: str) -> list[str]:
         candidate = raw.rstrip(".,!?;:)]}»")
         if candidate and candidate not in found:
             found.append(candidate)
-    return found[:MAX_URLS_PER_MESSAGE]
-
-
-def rate_limited(user_id: int) -> bool:
-    now = time.monotonic()
-    bucket = _user_requests[user_id]
-    while bucket and now - bucket[0] > RATE_LIMIT_WINDOW:
-        bucket.popleft()
-    if len(bucket) >= RATE_LIMIT_COUNT:
-        return True
-    bucket.append(now)
-    return False
+    return found
 
 
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
@@ -56,9 +40,9 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
         "Cách dùng:\n"
-        "• Gửi một hoặc nhiều link HTTP(S).\n"
+        "• Gửi một hoặc nhiều link HTTP(S), không giới hạn số link trong tin nhắn.\n"
         "• /resolve <link> để kiểm tra nhanh một link.\n"
-        "• Tối đa 5 link mỗi tin nhắn; giới hạn 8 yêu cầu/phút/người.\n"
+        "• Không áp dụng giới hạn lượt sử dụng do LinkNova đặt ra.\n"
         "Bot chỉ theo redirect HTTP(S) công khai."
     )
 
@@ -77,35 +61,46 @@ async def resolve_one(url: str) -> str:
         return f"🔗 {url}\n🏷 Nền tảng: {service}\n⚠️ {exc}"
 
 
-async def resolve_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+async def send_results(update: Update, results: list[str]) -> None:
     message = update.effective_message
-    if not message.from_user:
-        return
-    if rate_limited(message.from_user.id):
-        await message.reply_text("Bạn đang gửi quá nhanh. Vui lòng thử lại sau một phút.")
-        return
+    # Telegram text messages have a 4096-character limit. Split output without
+    # limiting how many URLs the user can submit.
+    current = ""
+    for result in results:
+        block = result + "\n\n"
+        if len(current) + len(block) > 3900 and current:
+            await message.reply_text(current.rstrip(), disable_web_page_preview=True)
+            current = ""
+        current += block
+    if current:
+        await message.reply_text(current.rstrip(), disable_web_page_preview=True)
+
+
+async def resolve_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     raw = " ".join(context.args or [])
     urls = extract_urls(raw)
     if not urls:
-        await message.reply_text("Cú pháp: /resolve https://example.com/short-link")
+        await update.effective_message.reply_text(
+            "Cú pháp: /resolve https://example.com/short-link"
+        )
         return
-    await context.bot.send_chat_action(chat_id=message.chat_id, action=ChatAction.TYPING)
-    await message.reply_text(await resolve_one(urls[0]), disable_web_page_preview=True)
+    await context.bot.send_chat_action(
+        chat_id=update.effective_message.chat_id, action=ChatAction.TYPING
+    )
+    results = await asyncio.gather(*(resolve_one(url) for url in urls))
+    await send_results(update, results)
 
 
 async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     message = update.effective_message
-    if not message or not message.from_user:
+    if not message:
         return
     urls = extract_urls(message.text or message.caption or "")
     if not urls:
         return
-    if rate_limited(message.from_user.id):
-        await message.reply_text("Bạn đang gửi quá nhanh. Vui lòng thử lại sau một phút.")
-        return
     await context.bot.send_chat_action(chat_id=message.chat_id, action=ChatAction.TYPING)
-    results = [await resolve_one(url) for url in urls]
-    await message.reply_text("\n\n".join(results), disable_web_page_preview=True)
+    results = await asyncio.gather(*(resolve_one(url) for url in urls))
+    await send_results(update, results)
 
 
 def main() -> None:
