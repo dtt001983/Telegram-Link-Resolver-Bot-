@@ -72,15 +72,15 @@ class _MetaRefreshParser(HTMLParser):
         values = {key.lower(): (value or "") for key, value in attrs}
         if values.get("http-equiv", "").strip().lower() != "refresh":
             return
-        match = re.search(r"(?:^|;)\\s*url\\s*=\\s*['\\"]?(.+?)['\\"]?\\s*$",
+        match = re.search(r"(?:^|;)\s*url\s*=\s*['\"]?(.+?)['\"]?\s*$",
                           values.get("content", ""), re.IGNORECASE)
         if match:
-            self.target = html.unescape(match.group(1).strip().strip("'\\""))
+            self.target = html.unescape(match.group(1).strip().strip("'\""))
 
 
 _JS_REDIRECT_PATTERNS = (
-    re.compile(r"""(?:window\\s*\\.\\s*)?location(?:\\s*\\.\\s*href)?\\s*=\\s*(['"])(.*?)\\1""", re.I | re.S),
-    re.compile(r"""(?:window\\s*\\.\\s*)?location\\s*\\.\\s*(?:assign|replace)\\s*\\(\\s*(['"])(.*?)\\1\\s*\\)""", re.I | re.S),
+    re.compile(r"""(?:window\s*\.\s*)?location(?:\s*\.\s*href)?\s*=\s*(['"])(.*?)\1""", re.I | re.S),
+    re.compile(r"""(?:window\s*\.\s*)?location\s*\.\s*(?:assign|replace)\s*\(\s*(['"])(.*?)\1\s*\)""", re.I | re.S),
 )
 
 
