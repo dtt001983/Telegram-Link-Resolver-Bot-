@@ -32,5 +32,13 @@ def test_extract_urls_ignores_trailing_punctuation():
     assert extract_urls("Check https://example.com/a, please") == ["https://example.com/a"]
 
 
-def test_classifies_link4m():
-    assert classify_url("https://link4m.com/abc") == "Link4M"
+@pytest.mark.parametrize(("url", "expected"), [
+    ("https://link4m.com/abc", "Link4M"),
+    ("https://srnky.com/11Xq", "Srnky"),
+    ("https://shrinkme.click/0akmffOh", "ShrinkMe"),
+    ("https://tech8s.net/mental-health-and-wellbeing/", "Tech8s (trang trung gian/nội dung)"),
+    ("https://cuttty.com/ka8YdWq", "Cuttty"),
+    ("https://clksz.com/FM5d6rNM0D", "Clksz"),
+])
+def test_classifies_supported_domains(url, expected):
+    assert classify_url(url) == expected
