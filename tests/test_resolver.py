@@ -60,3 +60,27 @@ def test_extract_urls_splits_adjacent_urls_without_whitespace():
         "https://cuttty.com/ka8YdWq",
         "https://clksz.com/FM5d6rNM0D",
     ]
+
+
+from app.resolver import extract_client_redirect
+
+
+@pytest.mark.parametrize(("document", "expected"), [
+    ('<meta http-equiv="refresh" content="0; url=/final">', "https://short.example/final"),
+    ('<script>window.location.href = "https://target.example/path";</script>',
+     "https://target.example/path"),
+    ('<script>location.replace("../destination");</script>',
+     "https://short.example/destination"),
+])
+def test_extracts_static_client_redirects(document, expected):
+    assert extract_client_redirect(document, "https://short.example/a/b") == expected
+
+
+def test_ignores_non_http_client_redirect():
+    document = '<meta http-equiv="refresh" content="0; url=javascript:alert(1)">'
+    assert extract_client_redirect(document, "https://short.example/") is None
+
+
+def test_ignores_dynamic_javascript_redirect():
+    document = "<script>window.location = nextUrl;</script>"
+    assert extract_client_redirect(document, "https://short.example/") is None
