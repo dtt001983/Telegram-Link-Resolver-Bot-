@@ -84,3 +84,68 @@ def test_ignores_non_http_client_redirect():
 def test_ignores_dynamic_javascript_redirect():
     document = "<script>window.location = nextUrl;</script>"
     assert extract_client_redirect(document, "https://short.example/") is None
+
+
+import asyncio
+import httpx
+import app.resolver as resolver
+
+
+def _mock_client(monkeypatch, handler):
+    original_client = httpx.AsyncClient
+
+    def factory(**kwargs):
+        return original_client(transport=httpx.MockTransport(handler), **kwargs)
+
+    monkeypatch.setattr(resolver.httpx, "AsyncClient", factory)
+
+    async def allow_public_test_host(_host):
+        return None
+
+    monkeypatch.setattr(resolver, "_check_dns", allow_public_test_host)
+
+
+def test_resolve_url_follows_meta_refresh_with_mock_http(monkeypatch):
+    def handler(request):
+        if request.url.path == "/short":
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/html"},
+                text='<meta http-equiv="refresh" content="0; url=/destination">',
+                request=request,
+            )
+        return httpx.Response(200, text="destination", request=request)
+
+    _mock_client(monkeypatch, handler)
+    final_url, status, hops = asyncio.run(resolver.resolve_url("https://example.com/short"))
+    assert final_url == "https://example.com/destination"
+    assert status == 200
+    assert hops == 1
+
+
+def test_resolve_url_follows_static_javascript_with_mock_http(monkeypatch):
+    def handler(request):
+        if request.url.path == "/short":
+            return httpx.Response(
+                200,
+                headers={"content-type": "text/html"},
+                text='<script>window.location.href="/destination";</script>',
+                request=request,
+            )
+        return httpx.Response(200, text="destination", request=request)
+
+    _mock_client(monkeypatch, handler)
+    final_url, status, hops = asyncio.run(resolver.resolve_url("https://example.com/short"))
+    assert final_url == "https://example.com/destination"
+    assert status == 200
+    assert hops == 1
+
+
+def test_resolve_url_rejects_redirect_loops(monkeypatch):
+    def handler(request):
+        next_path = "/b" if request.url.path == "/a" else "/a"
+        return httpx.Response(302, headers={"location": next_path}, request=request)
+
+    _mock_client(monkeypatch, handler)
+    with pytest.raises(resolver.ResolveError, match="vòng lặp"):
+        asyncio.run(resolver.resolve_url("https://example.com/a"))
