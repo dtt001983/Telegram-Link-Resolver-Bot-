@@ -20,7 +20,7 @@ logging.basicConfig(
 logger = logging.getLogger(__name__)
 RESOLVE_CONCURRENCY = max(1, int(os.getenv("RESOLVE_CONCURRENCY", "5")))
 RESOLVE_SEMAPHORE = asyncio.Semaphore(RESOLVE_CONCURRENCY)
-URL_RE = re.compile(r"https?://(?:(?!https?://)[^\\s<>])+", re.IGNORECASE)
+URL_RE = re.compile(r"https?://(?:(?!https?://)[^\s<>])+", re.IGNORECASE)
 
 
 def extract_urls(text: str) -> list[str]:
@@ -42,10 +42,10 @@ async def start(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
 
 async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
     await update.effective_message.reply_text(
-        "Cách dùng:\\n"
-        "• Gửi một hoặc nhiều link HTTP(S), không giới hạn số link trong tin nhắn.\\n"
-        "• /resolve <link> để kiểm tra nhanh một link.\\n"
-        "• Không áp dụng giới hạn lượt sử dụng do LinkNova đặt ra.\\n"
+        "Cách dùng:\n"
+        "• Gửi một hoặc nhiều link HTTP(S), không giới hạn số link trong tin nhắn.\n"
+        "• /resolve <link> để kiểm tra nhanh một link.\n"
+        "• Không áp dụng giới hạn lượt sử dụng do LinkNova đặt ra.\n"
         "Bot theo redirect HTTP(S) và một số chuyển hướng HTML tĩnh; trang cần chạy JavaScript/timer hoặc thao tác người dùng có thể chưa giải được."
     )
 
@@ -59,27 +59,27 @@ async def resolve_one(url: str) -> str:
         final_host = (urlsplit(final_url).hostname or "").lower().rstrip(".")
         if service not in {"Không xác định", "Link rút gọn / URL thông thường"} and hops == 0 and original_host == final_host:
             return (
-                f"🔗 {url}\\n"
-                f"🏷 Nền tảng: {service}\\n"
+                f"🔗 {url}\n"
+                f"🏷 Nền tảng: {service}\n"
                 "⚠️ Chưa giải được: máy chủ trả trang trung gian HTTP 200, không có redirect công khai. "
-                "Trang này có thể cần JavaScript, bộ đếm thời gian hoặc thao tác trên trình duyệt.\\n"
+                "Trang này có thể cần JavaScript, bộ đếm thời gian hoặc thao tác trên trình duyệt.\n"
                 f"HTTP: {status} | Redirect: {hops}"
             )
         return (
-            f"🔗 {url}\\n"
-            f"🏷 Nền tảng: {service}\\n"
-            f"✅ Đích: {final_url}\\n"
+            f"🔗 {url}\n"
+            f"🏷 Nền tảng: {service}\n"
+            f"✅ Đích: {final_url}\n"
             f"HTTP: {status} | Redirect: {hops}"
         )
     except ResolveError as exc:
-        return f"🔗 {url}\\n🏷 Nền tảng: {service}\\n⚠️ {exc}"
+        return f"🔗 {url}\n🏷 Nền tảng: {service}\n⚠️ {exc}"
 
 
 async def send_results(update: Update, results: list[str]) -> None:
     message = update.effective_message
     current = ""
     for result in results:
-        block = result + "\\n\\n"
+        block = result + "\n\n"
         if len(current) + len(block) > 3900 and current:
             await message.reply_text(current.rstrip(), disable_web_page_preview=True)
             current = ""
