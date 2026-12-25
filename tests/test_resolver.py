@@ -149,3 +149,17 @@ def test_resolve_url_rejects_redirect_loops(monkeypatch):
     _mock_client(monkeypatch, handler)
     with pytest.raises(resolver.ResolveError, match="vòng lặp"):
         asyncio.run(resolver.resolve_url("https://example.com/a"))
+
+
+
+def test_known_shortener_landing_page_is_not_reported_as_resolved(monkeypatch):
+    import app.bot as bot
+
+    async def fake_resolve(_url):
+        return "https://cuttty.com/RSdDXg", 200, 0
+
+    monkeypatch.setattr(bot, "resolve_url", fake_resolve)
+    result = asyncio.run(bot.resolve_one("https://cuttty.com/RSdDXg"))
+    assert "Chưa giải được" in result
+    assert "HTTP: 200 | Redirect: 0" in result
+    assert "Đích:" not in result
