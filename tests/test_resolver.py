@@ -42,3 +42,21 @@ def test_extract_urls_ignores_trailing_punctuation():
 ])
 def test_classifies_supported_domains(url, expected):
     assert classify_url(url) == expected
+
+
+
+def test_extract_urls_splits_adjacent_urls_without_whitespace():
+    text = (
+        "https://srnky.com/11Xq"
+        "https://shrinkme.click/0akmffOh"
+        "https://tech8s.net/mental-health-and-wellbeing/"
+        "https://cuttty.com/ka8YdWq"
+        "https://clksz.com/FM5d6rNM0D"
+    )
+    assert extract_urls(text) == [
+        "https://srnky.com/11Xq",
+        "https://shrinkme.click/0akmffOh",
+        "https://tech8s.net/mental-health-and-wellbeing/",
+        "https://cuttty.com/ka8YdWq",
+        "https://clksz.com/FM5d6rNM0D",
+    ]
