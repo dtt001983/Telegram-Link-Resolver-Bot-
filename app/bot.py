@@ -17,6 +17,8 @@ logging.basicConfig(
     level=logging.INFO,
 )
 logger = logging.getLogger(__name__)
+RESOLVE_CONCURRENCY = max(1, int(os.getenv("RESOLVE_CONCURRENCY", "5")))
+RESOLVE_SEMAPHORE = asyncio.Semaphore(RESOLVE_CONCURRENCY)
 URL_RE = re.compile(r"https?://(?:(?!https?://)[^\s<>])+", re.IGNORECASE)
 
 
@@ -50,7 +52,8 @@ async def help_command(update: Update, context: ContextTypes.DEFAULT_TYPE) -> No
 async def resolve_one(url: str) -> str:
     service = classify_url(url)
     try:
-        final_url, status, hops = await resolve_url(url)
+        async with RESOLVE_SEMAPHORE:
+            final_url, status, hops = await resolve_url(url)
         return (
             f"🔗 {url}\n"
             f"🏷 Nền tảng: {service}\n"
