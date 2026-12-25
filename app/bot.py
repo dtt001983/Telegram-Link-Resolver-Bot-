@@ -17,7 +17,7 @@ logging.basicConfig(
     level=logging.INFO,
 )
 logger = logging.getLogger(__name__)
-URL_RE = re.compile(r"https?://[^\s<>]+", re.IGNORECASE)
+URL_RE = re.compile(r"https?://(?:(?!https?://)[^\s<>])+", re.IGNORECASE)
 
 
 def extract_urls(text: str) -> list[str]:
